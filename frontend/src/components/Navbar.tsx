@@ -133,7 +133,7 @@ export function Navbar({
                 size={15}
                 className={isPackagesPage ? 'text-gold' : 'text-gold-600'}
               />
-              <span>الباكجات</span>
+              <span>الباكدجات</span>
             </button>
           </div>
 
