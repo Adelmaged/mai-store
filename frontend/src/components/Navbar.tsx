@@ -159,7 +159,7 @@ export function Navbar({
                 size={13}
                 className={isPackagesPage ? 'text-gold' : 'text-gold-600'}
               />
-              <span>الباكجات</span>
+              <span>الباكدجات</span>
             </button>
 
             <button
@@ -210,7 +210,7 @@ export function Navbar({
                 }`}
               >
                 <Sparkles size={16} className="text-gold-600" />
-                الباكجات
+                الباكدجات
               </button>
               <button
                 onClick={() => {
