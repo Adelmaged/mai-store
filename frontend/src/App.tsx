@@ -2,12 +2,13 @@ import { useState, useEffect } from 'react';
 import { Navbar } from '@/components/Navbar';
 import { Hero } from '@/components/Hero';
 import { Catalog } from '@/components/Catalog';
+import { PackagesPage } from '@/components/PackagesPage';
 import { Footer } from '@/components/Footer';
 import { CartDrawer } from '@/components/CartDrawer';
 import { TrackOrderModal } from '@/components/TrackOrderModal';
 import { WhatsAppButton } from '@/components/WhatsAppButton';
 import { AdminDashboard } from '@/components/AdminDashboard';
-import { CartItem, Product } from '@/types';
+import { CartItem, Product, Category } from '@/types';
 
 const CART_KEY = 'mai_cart';
 
@@ -31,15 +32,19 @@ function App() {
     return <AdminDashboard />;
   }
 
-  return <Storefront navigate={navigate} />;
+  return <Storefront route={route} navigate={navigate} />;
 }
 
-function Storefront({ navigate }: { navigate: (path: string) => void }) {
+function Storefront({
+  route,
+  navigate,
+}: {
+  route: string;
+  navigate: (path: string) => void;
+}) {
   const [cartOpen, setCartOpen] = useState(false);
   const [trackOpen, setTrackOpen] = useState(false);
-  const [activeCategory, setActiveCategory] = useState<'all' | 'esdala' | 'dress'>(
-    'all',
-  );
+  const [activeCategory, setActiveCategory] = useState<Category>('all');
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
       const saved = localStorage.getItem(CART_KEY);
@@ -108,6 +113,8 @@ function Storefront({ navigate }: { navigate: (path: string) => void }) {
 
   const handleClear = () => setCart([]);
 
+  const isPackagesPage = route.startsWith('/packages');
+
   return (
     <div className="min-h-screen bg-cream">
       <Navbar
@@ -116,15 +123,26 @@ function Storefront({ navigate }: { navigate: (path: string) => void }) {
         onTrackClick={() => setTrackOpen(true)}
         onCategorySelect={setActiveCategory}
         activeCategory={activeCategory}
+        currentRoute={route}
+        onNavigate={navigate}
       />
 
       <main>
-        <Hero />
-        <Catalog
-          onAddToCart={handleAddToCart}
-          activeCategory={activeCategory}
-          onCategoryChange={setActiveCategory}
-        />
+        {isPackagesPage ? (
+          <PackagesPage
+            onAddToCart={handleAddToCart}
+            onBackHome={() => navigate('/')}
+          />
+        ) : (
+          <>
+            <Hero />
+            <Catalog
+              onAddToCart={handleAddToCart}
+              activeCategory={activeCategory}
+              onCategoryChange={setActiveCategory}
+            />
+          </>
+        )}
       </main>
 
       <Footer onNavigate={navigate} />

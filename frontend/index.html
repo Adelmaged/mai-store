@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <link id="dynamic-favicon" rel="icon" type="image/jpeg" href="/logo.jpeg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -10,17 +10,39 @@
       href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&family=Playfair+Display:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <title>مَيّ | MAI ESDALA & DRESSES</title>
+    <title>مَيّ | MAI ESDALA &amp; DRESSES</title>
     <meta
       name="description"
       content="مَيّ | MAI ESDALA & DRESSES - إسدالات وفساتين محتشمة بأناقة وفخامة. خامات قطنية فاخرة وشحن لجميع المحافظات."
     />
-   <meta property="og:image" content="https://bolt.new/static/og_default.png">
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:image" content="https://bolt.new/static/og_default.png">
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="مَيّ | MAI ESDALA &amp; DRESSES" />
+    <meta
+      property="og:description"
+      content="مَيّ | MAI ESDALA & DRESSES - إسدالات وفساتين محتشمة بأناقة وفخامة. خامات قطنية فاخرة وشحن لجميع المحافظات."
+    />
+    <meta id="og-image" property="og:image" content="/logo.jpeg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="مَيّ | MAI ESDALA &amp; DRESSES" />
+    <meta
+      name="twitter:description"
+      content="مَيّ | MAI ESDALA & DRESSES - إسدالات وفساتين محتشمة بأناقة وفخامة. خامات قطنية فاخرة وشحن لجميع المحافظات."
+    />
+    <meta id="twitter-image" property="twitter:image" content="/logo.jpeg" />
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      (function () {
+        var logoUrl = window.location.origin + '/logo.jpeg';
+        var ogImg = document.getElementById('og-image');
+        var twImg = document.getElementById('twitter-image');
+        var fav = document.getElementById('dynamic-favicon');
+        if (ogImg) ogImg.setAttribute('content', logoUrl);
+        if (twImg) twImg.setAttribute('content', logoUrl);
+        if (fav) fav.setAttribute('href', logoUrl);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

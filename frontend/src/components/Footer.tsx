@@ -39,7 +39,7 @@ export function Footer({ onNavigate }: FooterProps) {
               <li><a href="#catalog" className="hover:text-cream transition-colors">المنتجات</a></li>
               <li><a href="#catalog" className="hover:text-cream transition-colors">إسدالات</a></li>
               <li><a href="#catalog" className="hover:text-cream transition-colors">فساتين</a></li>
-              <li><button onClick={() => onNavigate('/admin')} className="hover:text-cream transition-colors text-right">لوحة التحكم</button></li>
+              {/*<li><button onClick={() => onNavigate('/admin')} className="hover:text-cream transition-colors text-right">لوحة التحكم</button></li>*/}
             </ul>
           </div>
 

@@ -1,15 +1,19 @@
 import { useState, useEffect } from 'react';
-import { Product } from '@/types';
+import { Product, Category } from '@/types';
 import { ProductCard } from './ProductCard';
 import { api } from '@/services/api';
 
 interface CatalogProps {
   onAddToCart: (product: Product, colorIdx: number, size: string) => void;
-  activeCategory: 'all' | 'esdala' | 'dress';
-  onCategoryChange: (cat: 'all' | 'esdala' | 'dress') => void;
+  activeCategory: Category;
+  onCategoryChange: (cat: Category) => void;
 }
 
-export function Catalog({ onAddToCart, activeCategory, onCategoryChange }: CatalogProps) {
+export function Catalog({
+  onAddToCart,
+  activeCategory,
+  onCategoryChange,
+}: CatalogProps) {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -29,7 +33,7 @@ export function Catalog({ onAddToCart, activeCategory, onCategoryChange }: Catal
 
   const filtered =
     activeCategory === 'all'
-      ? products
+      ? products.filter((p) => p.category !== 'package')
       : products.filter((p) => p.category === activeCategory);
 
   const tabs: { key: 'all' | 'esdala' | 'dress'; label: string }[] = [

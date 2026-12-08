@@ -1,4 +1,4 @@
-export type Category = 'all' | 'esdala' | 'dress';
+export type Category = 'all' | 'esdala' | 'dress' | 'package';
 
 export interface ColorVariant {
   name: string;
@@ -9,7 +9,7 @@ export interface ColorVariant {
 export interface Product {
   id: string;
   title: string;
-  category: 'esdala' | 'dress';
+  category: 'esdala' | 'dress' | 'package';
   price: number;
   oldPrice?: number;
   description: string;

@@ -722,8 +722,12 @@ function ProductsTab({
                   {p.title}
                 </h4>
                 <p className="font-cairo text-burgundy/50 text-xs mt-0.5">
-                  {p.category === 'esdala' ? 'إسدال' : 'فستان'} ·{' '}
-                  {p.sizes.join(', ')}
+                  {p.category === 'esdala'
+                    ? 'إسدال'
+                    : p.category === 'dress'
+                      ? 'فستان'
+                      : 'باكج'}{' '}
+                  · {p.sizes.join(', ')}
                 </p>
                 <div className="flex items-baseline gap-1.5 mt-1">
                   <span className="font-cairo font-bold text-burgundy text-sm">
@@ -802,7 +806,7 @@ function ProductForm({
   onClose: () => void;
 }) {
   const [title, setTitle] = useState(product?.title || '');
-  const [category, setCategory] = useState<'esdala' | 'dress'>(
+  const [category, setCategory] = useState<'esdala' | 'dress' | 'package'>(
     product?.category || 'esdala',
   );
   const [price, setPrice] = useState(String(product?.price || ''));
@@ -863,6 +867,7 @@ function ProductForm({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const imageCategory = category === 'package' ? 'esdala' : category;
     const builtColors = colors.map((c) => ({
       name: c.name,
       hex: c.hex,
@@ -870,7 +875,7 @@ function ProductForm({
         c.image && c.image.trim().length > 0
           ? c.image
           : generateProductImage(
-              category,
+              imageCategory,
               c.hex,
               '#C5A059',
               title.split(' ').slice(0, 2).join(' '),
@@ -937,12 +942,13 @@ function ProductForm({
                 <select
                   value={category}
                   onChange={(e) =>
-                    setCategory(e.target.value as 'esdala' | 'dress')
+                    setCategory(e.target.value as 'esdala' | 'dress' | 'package')
                   }
                   className="w-full px-4 py-3 rounded-xl border border-edge bg-surface font-cairo text-burgundy text-sm outline-none focus:border-burgundy"
                 >
                   <option value="esdala">إسدال</option>
                   <option value="dress">فستان</option>
+                  <option value="package">باكج (عرض متكامل)</option>
                 </select>
               </div>
               <div>

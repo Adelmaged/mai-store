@@ -1,13 +1,18 @@
 import { useState, useEffect } from 'react';
-import { ShoppingBag, Package, Menu, X } from 'lucide-react';
+import { ShoppingBag, Package, Menu, X, Sparkles } from 'lucide-react';
+import { Category } from '@/types';
 
 interface NavbarProps {
   cartCount: number;
   onCartClick: () => void;
   onTrackClick: () => void;
-  onCategorySelect: (cat: 'all' | 'esdala' | 'dress') => void;
-  activeCategory: 'all' | 'esdala' | 'dress';
+  onCategorySelect: (cat: Category) => void;
+  activeCategory: Category;
+  currentRoute: string;
+  onNavigate: (path: string) => void;
 }
+
+const LOGO_CANDIDATES = ['/logo.jpeg', '/logo.jpg', '/logo.png', '/logo.webp'];
 
 export function Navbar({
   cartCount,
@@ -15,9 +20,12 @@ export function Navbar({
   onTrackClick,
   onCategorySelect,
   activeCategory,
+  currentRoute,
+  onNavigate,
 }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [logoCandidateIdx, setLogoCandidateIdx] = useState(0);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -31,11 +39,35 @@ export function Navbar({
     { key: 'dress', label: 'فساتين' },
   ];
 
+  const isPackagesPage = currentRoute.startsWith('/packages');
+  const hasLogoImage = logoCandidateIdx < LOGO_CANDIDATES.length;
+
   const handleNav = (cat: 'all' | 'esdala' | 'dress') => {
     onCategorySelect(cat);
     setMobileOpen(false);
-    const el = document.getElementById('catalog');
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
+    if (isPackagesPage) {
+      onNavigate('/');
+      setTimeout(() => {
+        const el = document.getElementById('catalog');
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+      }, 100);
+    } else {
+      const el = document.getElementById('catalog');
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  const handlePackagesClick = () => {
+    setMobileOpen(false);
+    onNavigate('/packages');
+  };
+
+  const handleLogoClick = () => {
+    setMobileOpen(false);
+    if (isPackagesPage) {
+      onNavigate('/');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
@@ -49,14 +81,21 @@ export function Navbar({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between gap-4">
           <button
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            onClick={handleLogoClick}
             className="flex items-center gap-3 shrink-0"
           >
-            <img
-              src="/logo.jpeg"
-              alt="مَيّ | MAI ESDALA & DRESSES"
-              className="w-12 h-12 rounded-full object-cover shadow-soft border border-gold/40"
-            />
+            {hasLogoImage ? (
+              <img
+                src={LOGO_CANDIDATES[logoCandidateIdx]}
+                alt="مَيّ | MAI ESDALA & DRESSES"
+                onError={() => setLogoCandidateIdx((prev) => prev + 1)}
+                className="w-12 h-12 rounded-full object-cover shadow-soft border border-gold/40 bg-surface"
+              />
+            ) : (
+              <div className="w-12 h-12 rounded-full bg-burgundy text-cream flex items-center justify-center shadow-soft border border-gold/40">
+                <span className="font-playfair text-xl font-bold">M</span>
+              </div>
+            )}
             <div className="text-right leading-none">
               <h1 className="font-cairo font-bold text-burgundy text-lg sm:text-xl">
                 مَيّ
@@ -73,7 +112,7 @@ export function Navbar({
                 key={cat.key}
                 onClick={() => handleNav(cat.key)}
                 className={`px-5 py-2.5 rounded-full text-sm font-cairo font-medium transition-all duration-200 ${
-                  activeCategory === cat.key
+                  !isPackagesPage && activeCategory === cat.key
                     ? 'bg-burgundy text-cream shadow-soft'
                     : 'text-burgundy hover:bg-rose-100'
                 }`}
@@ -81,6 +120,21 @@ export function Navbar({
                 {cat.label}
               </button>
             ))}
+
+            <button
+              onClick={handlePackagesClick}
+              className={`flex items-center gap-1.5 px-5 py-2.5 rounded-full text-sm font-cairo font-bold transition-all duration-200 ${
+                isPackagesPage
+                  ? 'bg-burgundy text-cream shadow-soft'
+                  : 'text-burgundy bg-gold/15 hover:bg-gold/25 border border-gold/40'
+              }`}
+            >
+              <Sparkles
+                size={15}
+                className={isPackagesPage ? 'text-gold' : 'text-gold-600'}
+              />
+              <span>الباكجات</span>
+            </button>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -123,7 +177,7 @@ export function Navbar({
                   key={cat.key}
                   onClick={() => handleNav(cat.key)}
                   className={`px-4 py-3 rounded-xl text-right text-sm font-cairo font-medium transition-colors ${
-                    activeCategory === cat.key
+                    !isPackagesPage && activeCategory === cat.key
                       ? 'bg-burgundy text-cream'
                       : 'text-burgundy hover:bg-rose-100'
                   }`}
@@ -131,6 +185,17 @@ export function Navbar({
                   {cat.label}
                 </button>
               ))}
+              <button
+                onClick={handlePackagesClick}
+                className={`px-4 py-3 rounded-xl text-right text-sm font-cairo font-bold transition-colors flex items-center gap-2 ${
+                  isPackagesPage
+                    ? 'bg-burgundy text-cream'
+                    : 'bg-gold/15 text-burgundy hover:bg-gold/25'
+                }`}
+              >
+                <Sparkles size={16} className="text-gold-600" />
+                الباكجات
+              </button>
               <button
                 onClick={() => {
                   onTrackClick();
