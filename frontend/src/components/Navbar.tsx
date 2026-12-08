@@ -79,20 +79,20 @@ export function Navbar({
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-2 sm:gap-4">
           <button
             onClick={handleLogoClick}
-            className="flex items-center gap-3 shrink-0"
+            className="flex items-center gap-2.5 sm:gap-3 shrink-0"
           >
             {hasLogoImage ? (
               <img
                 src={LOGO_CANDIDATES[logoCandidateIdx]}
                 alt="مَيّ | MAI ESDALA & DRESSES"
                 onError={() => setLogoCandidateIdx((prev) => prev + 1)}
-                className="w-12 h-12 rounded-full object-cover shadow-soft border border-gold/40 bg-surface"
+                className="w-11 h-11 sm:w-12 sm:h-12 rounded-full object-cover shadow-soft border border-gold/40 bg-surface"
               />
             ) : (
-              <div className="w-12 h-12 rounded-full bg-burgundy text-cream flex items-center justify-center shadow-soft border border-gold/40">
+              <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-burgundy text-cream flex items-center justify-center shadow-soft border border-gold/40">
                 <span className="font-playfair text-xl font-bold">M</span>
               </div>
             )}
@@ -137,7 +137,7 @@ export function Navbar({
             </button>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             <button
               onClick={onTrackClick}
               className="hidden sm:flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-cairo font-medium text-burgundy hover:bg-rose-100 transition-colors"
@@ -146,12 +146,28 @@ export function Navbar({
               <span>تتبع طلبك</span>
             </button>
 
+            {/* زرار الباكجات ظاهر في شريط الموبايل */}
+            <button
+              onClick={handlePackagesClick}
+              className={`md:hidden flex items-center gap-1 px-3 py-2 rounded-full text-xs font-cairo font-bold transition-colors ${
+                isPackagesPage
+                  ? 'bg-burgundy text-cream shadow-soft'
+                  : 'bg-gold/15 text-burgundy hover:bg-gold/25 border border-gold/40'
+              }`}
+            >
+              <Sparkles
+                size={13}
+                className={isPackagesPage ? 'text-gold' : 'text-gold-600'}
+              />
+              <span>الباكجات</span>
+            </button>
+
             <button
               onClick={onCartClick}
-              className="relative w-11 h-11 rounded-full bg-burgundy text-cream flex items-center justify-center shadow-soft hover:bg-burgundy-600 transition-colors"
+              className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-burgundy text-cream flex items-center justify-center shadow-soft hover:bg-burgundy-600 transition-colors"
               aria-label="السلة"
             >
-              <ShoppingBag size={20} />
+              <ShoppingBag size={19} />
               {cartCount > 0 && (
                 <span className="absolute -top-1 -left-1 min-w-5 h-5 px-1 rounded-full bg-gold text-burgundy text-xs font-cairo font-bold flex items-center justify-center animate-scale-in">
                   {cartCount}
@@ -161,10 +177,10 @@ export function Navbar({
 
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
-              className="md:hidden w-11 h-11 rounded-full border border-edge text-burgundy flex items-center justify-center"
+              className="md:hidden w-10 h-10 rounded-full border border-edge text-burgundy flex items-center justify-center"
               aria-label="القائمة"
             >
-              {mobileOpen ? <X size={20} /> : <Menu size={20} />}
+              {mobileOpen ? <X size={19} /> : <Menu size={19} />}
             </button>
           </div>
         </div>
