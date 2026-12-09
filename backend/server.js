@@ -164,7 +164,7 @@ app.get('/api/shipping/governorates', async (req, res) => {
   try {
     const activeOnly = req.query.activeOnly === 'true';
     const query = activeOnly
-      ? 'SELECT * FROM governorates WHERE active = TRUE ORDER BY id ASC'
+      ? 'SELECT * FROM governorates WHERE COALESCE(active, TRUE) = TRUE ORDER BY id ASC'
       : 'SELECT * FROM governorates ORDER BY id ASC';
     const { rows } = await pool.query(query);
     res.json(
@@ -182,17 +182,31 @@ app.get('/api/shipping/governorates', async (req, res) => {
 
 app.patch('/api/shipping/governorates/:id', verifyAdmin, async (req, res) => {
   try {
-    const { shippingCost, active } = req.body;
+    const { shippingCost, active } = req.body || {};
+    const parsedCost =
+      shippingCost !== undefined &&
+      shippingCost !== null &&
+      String(shippingCost).trim() !== '' &&
+      !Number.isNaN(Number(shippingCost))
+        ? Number(shippingCost)
+        : null;
+
+    const parsedActive = typeof active === 'boolean' ? active : null;
+
+    if (parsedCost === null && parsedActive === null) {
+      return res.status(400).json({ error: 'لا توجد بيانات صالحة للتحديث' });
+    }
+
+    if (parsedCost !== null && parsedCost < 0) {
+      return res.status(400).json({ error: 'تكلفة الشحن يجب أن تكون صفر أو أكثر' });
+    }
+
     const { rows } = await pool.query(
       `UPDATE governorates SET
         shipping_cost = COALESCE($1, shipping_cost),
         active = COALESCE($2, active)
        WHERE id = $3 RETURNING *`,
-      [
-        shippingCost !== undefined && shippingCost !== null ? Number(shippingCost) : null,
-        typeof active === 'boolean' ? active : null,
-        req.params.id,
-      ]
+      [parsedCost, parsedActive, req.params.id]
     );
     if (rows.length === 0) {
       return res.status(404).json({ error: 'Governorate not found' });
@@ -224,7 +238,7 @@ app.post('/api/orders', async (req, res) => {
     const { customerName, phone, governorate, address, items, subtotal, promoCode } = req.body;
 
     const govRes = await pool.query(
-      'SELECT name, shipping_cost, active FROM governorates WHERE name = $1 LIMIT 1',
+      'SELECT name, shipping_cost, COALESCE(active, TRUE) AS active FROM governorates WHERE name = $1 LIMIT 1',
       [governorate]
     );
     if (govRes.rows.length === 0 || govRes.rows[0].active === false) {
