@@ -34,6 +34,7 @@ export interface Governorate {
   id: string;
   name: string;
   shippingCost: number;
+  active?: boolean;
 }
 
 export type OrderStatus =

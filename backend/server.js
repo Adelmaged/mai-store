@@ -162,8 +162,19 @@ app.delete('/api/products/:id', verifyAdmin, async (req, res) => {
 /* ---------------- 3. SHIPPING ---------------- */
 app.get('/api/shipping/governorates', async (req, res) => {
   try {
-    const { rows } = await pool.query('SELECT * FROM governorates ORDER BY id ASC');
-    res.json(rows.map((r) => ({ id: String(r.id), name: r.name, shippingCost: Number(r.shipping_cost) })));
+    const activeOnly = req.query.activeOnly === 'true';
+    const query = activeOnly
+      ? 'SELECT * FROM governorates WHERE active = TRUE ORDER BY id ASC'
+      : 'SELECT * FROM governorates ORDER BY id ASC';
+    const { rows } = await pool.query(query);
+    res.json(
+      rows.map((r) => ({
+        id: String(r.id),
+        name: r.name,
+        shippingCost: Number(r.shipping_cost),
+        active: r.active !== false,
+      }))
+    );
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -171,12 +182,28 @@ app.get('/api/shipping/governorates', async (req, res) => {
 
 app.patch('/api/shipping/governorates/:id', verifyAdmin, async (req, res) => {
   try {
-    const { shippingCost } = req.body;
+    const { shippingCost, active } = req.body;
     const { rows } = await pool.query(
-      'UPDATE governorates SET shipping_cost = $1 WHERE id = $2 RETURNING *',
-      [shippingCost, req.params.id]
+      `UPDATE governorates SET
+        shipping_cost = COALESCE($1, shipping_cost),
+        active = COALESCE($2, active)
+       WHERE id = $3 RETURNING *`,
+      [
+        shippingCost !== undefined && shippingCost !== null ? Number(shippingCost) : null,
+        typeof active === 'boolean' ? active : null,
+        req.params.id,
+      ]
     );
-    res.json({ id: String(rows[0].id), name: rows[0].name, shippingCost: Number(rows[0].shipping_cost) });
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Governorate not found' });
+    }
+    const r = rows[0];
+    res.json({
+      id: String(r.id),
+      name: r.name,
+      shippingCost: Number(r.shipping_cost),
+      active: r.active !== false,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -194,17 +221,39 @@ app.get('/api/orders', async (req, res) => {
 
 app.post('/api/orders', async (req, res) => {
   try {
-    const { customerName, phone, governorate, address, items, subtotal, shippingCost, promoCode } = req.body;
+    const { customerName, phone, governorate, address, items, subtotal, promoCode } = req.body;
+
+    const govRes = await pool.query(
+      'SELECT name, shipping_cost, active FROM governorates WHERE name = $1 LIMIT 1',
+      [governorate]
+    );
+    if (govRes.rows.length === 0 || govRes.rows[0].active === false) {
+      return res.status(400).json({ error: 'الشحن لهذه المحافظة متوقف حالياً' });
+    }
+    const verifiedShippingCost = Number(govRes.rows[0].shipping_cost);
+
     const validPromo = await calculatePromoDiscount(promoCode, subtotal);
     const appliedCode = validPromo ? validPromo.code : null;
     const discountAmount = validPromo ? validPromo.discountAmount : 0;
-    const finalTotal = Math.max(0, Number(subtotal) - discountAmount) + Number(shippingCost || 0);
+    const finalTotal = Math.max(0, Number(subtotal) - discountAmount) + verifiedShippingCost;
 
     const orderNumber = `MAI-${Math.floor(1000 + Math.random() * 9000)}`;
     const { rows } = await pool.query(
       `INSERT INTO orders (order_number, customer_name, phone, governorate, address, items, subtotal, shipping_cost, promo_code, discount_amount, total)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
-      [orderNumber, customerName, phone, governorate, address, JSON.stringify(items), subtotal, shippingCost, appliedCode, discountAmount, finalTotal]
+      [
+        orderNumber,
+        customerName,
+        phone,
+        governorate,
+        address,
+        JSON.stringify(items),
+        subtotal,
+        verifiedShippingCost,
+        appliedCode,
+        discountAmount,
+        finalTotal,
+      ]
     );
     res.status(201).json(mapOrder(rows[0]));
   } catch (err) {

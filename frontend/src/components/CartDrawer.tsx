@@ -43,6 +43,7 @@ export function CartDrawer({
     address: '',
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
 
@@ -58,10 +59,16 @@ export function CartDrawer({
   const [applyingPromo, setApplyingPromo] = useState(false);
 
   useEffect(() => {
-    if (open && governorates.length === 0) {
-      api.getGovernorates().then(setGovernorates);
+    if (open) {
+      api.getGovernorates(true).then((list) => {
+        const activeList = list.filter((g) => g.active !== false);
+        setGovernorates(activeList);
+        setSelectedGov((prev) =>
+          prev && !activeList.some((g) => g.name === prev) ? '' : prev,
+        );
+      });
     }
-  }, [open, governorates.length]);
+  }, [open]);
 
   useEffect(() => {
     if (open) {
@@ -133,24 +140,32 @@ export function CartDrawer({
 
   const handleSubmit = async () => {
     if (!validate()) return;
+    setSubmitError('');
     setSubmitting(true);
-    const order = await api.createOrder({
-      customerName: form.name.trim(),
-      phone: form.phone.trim(),
-      governorate: selectedGov,
-      address: form.address.trim(),
-      items,
-      subtotal,
-      shippingCost,
-      promoCode: appliedPromo?.code,
-      discountAmount,
-      total,
-    });
-    setSubmitting(false);
-    setConfirmedOrder(order);
-    setStep('confirm');
-    handleRemovePromo();
-    onClear();
+    try {
+      const order = await api.createOrder({
+        customerName: form.name.trim(),
+        phone: form.phone.trim(),
+        governorate: selectedGov,
+        address: form.address.trim(),
+        items,
+        subtotal,
+        shippingCost,
+        promoCode: appliedPromo?.code,
+        discountAmount,
+        total,
+      });
+      setConfirmedOrder(order);
+      setStep('confirm');
+      handleRemovePromo();
+      onClear();
+    } catch (err: unknown) {
+      setSubmitError(
+        err instanceof Error ? err.message : 'تعذر إرسال الطلب، حاولي مرة أخرى',
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleClose = () => {
@@ -162,6 +177,7 @@ export function CartDrawer({
         setForm({ name: '', phone: '', address: '' });
         setSelectedGov('');
         setErrors({});
+        setSubmitError('');
         handleRemovePromo();
       }
     }, 300);
@@ -413,7 +429,10 @@ export function CartDrawer({
                   </label>
                   <select
                     value={selectedGov}
-                    onChange={(e) => setSelectedGov(e.target.value)}
+                    onChange={(e) => {
+                      setSelectedGov(e.target.value);
+                      if (submitError) setSubmitError('');
+                    }}
                     className={`w-full px-4 py-3 rounded-xl border bg-cream font-cairo text-burgundy text-sm outline-none transition-colors ${
                       errors.governorate
                         ? 'border-red-400 focus:border-red-500'
@@ -455,6 +474,12 @@ export function CartDrawer({
                     </p>
                   )}
                 </div>
+
+                {submitError && (
+                  <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-red-700 font-cairo text-xs">
+                    {submitError}
+                  </div>
+                )}
 
                 <div className="flex items-start gap-2 bg-rose-50 border border-rose-200 rounded-lg p-3">
                   <Truck size={18} className="text-rose-600 shrink-0 mt-0.5" />

@@ -116,33 +116,33 @@ async function apiDelete<T>(path: string, fallback: T): Promise<T> {
 /* ----------------------- MOCK DATA ----------------------- */
 
 const MOCK_GOVERNORATES: Governorate[] = [
-  { id: 'g1', name: 'القاهرة', shippingCost: 60 },
-  { id: 'g2', name: 'الجيزة', shippingCost: 60 },
-  { id: 'g3', name: 'القليوبية', shippingCost: 65 },
-  { id: 'g4', name: 'الإسكندرية', shippingCost: 80 },
-  { id: 'g5', name: 'الدقهلية', shippingCost: 75 },
-  { id: 'g6', name: 'الشرقية', shippingCost: 75 },
-  { id: 'g7', name: 'الغربية', shippingCost: 75 },
-  { id: 'g8', name: 'المنوفية', shippingCost: 70 },
-  { id: 'g9', name: 'البحيرة', shippingCost: 85 },
-  { id: 'g10', name: 'كفر الشيخ', shippingCost: 85 },
-  { id: 'g11', name: 'دمياط', shippingCost: 85 },
-  { id: 'g12', name: 'بورسعيد', shippingCost: 90 },
-  { id: 'g13', name: 'الإسماعيلية', shippingCost: 85 },
-  { id: 'g14', name: 'السويس', shippingCost: 90 },
-  { id: 'g15', name: 'الفيوم', shippingCost: 90 },
-  { id: 'g16', name: 'بني سويف', shippingCost: 90 },
-  { id: 'g17', name: 'المنيا', shippingCost: 95 },
-  { id: 'g18', name: 'أسيوط', shippingCost: 100 },
-  { id: 'g19', name: 'سوهاج', shippingCost: 100 },
-  { id: 'g20', name: 'قنا', shippingCost: 105 },
-  { id: 'g21', name: 'الأقصر', shippingCost: 110 },
-  { id: 'g22', name: 'أسوان', shippingCost: 115 },
-  { id: 'g23', name: 'البحر الأحمر', shippingCost: 120 },
-  { id: 'g24', name: 'الوادي الجديد', shippingCost: 130 },
-  { id: 'g25', name: 'مطروح', shippingCost: 130 },
-  { id: 'g26', name: 'شمال سيناء', shippingCost: 140 },
-  { id: 'g27', name: 'جنوب سيناء', shippingCost: 140 },
+  { id: 'g1', name: 'القاهرة', shippingCost: 60, active: true },
+  { id: 'g2', name: 'الجيزة', shippingCost: 60, active: true },
+  { id: 'g3', name: 'القليوبية', shippingCost: 65, active: true },
+  { id: 'g4', name: 'الإسكندرية', shippingCost: 80, active: true },
+  { id: 'g5', name: 'الدقهلية', shippingCost: 75, active: true },
+  { id: 'g6', name: 'الشرقية', shippingCost: 75, active: true },
+  { id: 'g7', name: 'الغربية', shippingCost: 75, active: true },
+  { id: 'g8', name: 'المنوفية', shippingCost: 70, active: true },
+  { id: 'g9', name: 'البحيرة', shippingCost: 85, active: true },
+  { id: 'g10', name: 'كفر الشيخ', shippingCost: 85, active: true },
+  { id: 'g11', name: 'دمياط', shippingCost: 85, active: true },
+  { id: 'g12', name: 'بورسعيد', shippingCost: 90, active: true },
+  { id: 'g13', name: 'الإسماعيلية', shippingCost: 85, active: true },
+  { id: 'g14', name: 'السويس', shippingCost: 90, active: true },
+  { id: 'g15', name: 'الفيوم', shippingCost: 90, active: true },
+  { id: 'g16', name: 'بني سويف', shippingCost: 90, active: true },
+  { id: 'g17', name: 'المنيا', shippingCost: 95, active: true },
+  { id: 'g18', name: 'أسيوط', shippingCost: 100, active: true },
+  { id: 'g19', name: 'سوهاج', shippingCost: 100, active: true },
+  { id: 'g20', name: 'قنا', shippingCost: 105, active: true },
+  { id: 'g21', name: 'الأقصر', shippingCost: 110, active: true },
+  { id: 'g22', name: 'أسوان', shippingCost: 115, active: true },
+  { id: 'g23', name: 'البحر الأحمر', shippingCost: 120, active: true },
+  { id: 'g24', name: 'الوادي الجديد', shippingCost: 130, active: true },
+  { id: 'g25', name: 'مطروح', shippingCost: 130, active: true },
+  { id: 'g26', name: 'شمال سيناء', shippingCost: 140, active: true },
+  { id: 'g27', name: 'جنوب سيناء', shippingCost: 140, active: true },
 ];
 
 const COLORS_ESDALA = [
@@ -391,8 +391,16 @@ export const api = {
     apiDelete<{ success: boolean }>(`/api/products/${id}`, { success: true }),
 
   // Governorates
-  getGovernorates: () =>
-    apiGet<Governorate[]>('/api/shipping/governorates', MOCK_GOVERNORATES),
+  getGovernorates: async (activeOnly = false) => {
+    const path = activeOnly
+      ? '/api/shipping/governorates?activeOnly=true'
+      : '/api/shipping/governorates';
+    const fallback = activeOnly
+      ? MOCK_GOVERNORATES.filter((g) => g.active !== false)
+      : MOCK_GOVERNORATES;
+    const list = await apiGet<Governorate[]>(path, fallback);
+    return activeOnly ? list.filter((g) => g.active !== false) : list;
+  },
   updateGovernorate: (id: string, data: Partial<Governorate>) =>
     apiPatch<Governorate>(`/api/shipping/governorates/${id}`, data, {
       ...data,

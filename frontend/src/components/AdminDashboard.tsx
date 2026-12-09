@@ -1126,6 +1126,7 @@ function ShippingTab({
   setGovernorates: (g: Governorate[]) => void;
 }) {
   const [editing, setEditing] = useState<Record<string, string>>({});
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const handleCostChange = (id: string, value: string) => {
     setEditing({ ...editing, [id]: value });
@@ -1142,52 +1143,97 @@ function ShippingTab({
     await api.updateGovernorate(g.id, { shippingCost: newCost });
   };
 
+  const handleToggleActive = async (g: Governorate) => {
+    const currentActive = g.active !== false;
+    const nextActive = !currentActive;
+    setTogglingId(g.id);
+    setGovernorates(
+      governorates.map((x) => (x.id === g.id ? { ...x, active: nextActive } : x)),
+    );
+    try {
+      const updated = await api.updateGovernorate(g.id, { active: nextActive });
+      if (updated && typeof updated.active === 'boolean') {
+        setGovernorates(
+          governorates.map((x) => (x.id === g.id ? { ...x, ...updated } : x)),
+        );
+      }
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
   return (
     <div>
       <h3 className="font-cairo font-bold text-burgundy text-lg mb-1">
         مناطق الشحن وأسعار التوصيل
       </h3>
       <p className="font-cairo text-burgundy/60 text-sm mb-5">
-        عدّلي رسوم التوصيل لكل محافظة
+        تحكمي في فتح أو إغلاق الشحن لكل محافظة وعدّلي رسوم التوصيل
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {governorates.map((g) => (
-          <div
-            key={g.id}
-            className="bg-surface rounded-xl border border-edge p-4 flex items-center justify-between gap-3"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
-                <Truck size={18} />
-              </div>
-              <span className="font-cairo font-medium text-burgundy text-sm">
-                {g.name}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="relative">
-                <input
-                  type="number"
-                  value={editing[g.id] ?? String(g.shippingCost)}
-                  onChange={(e) => handleCostChange(g.id, e.target.value)}
-                  className="w-20 px-3 py-2 rounded-lg border border-edge bg-cream font-cairo text-burgundy text-sm text-center outline-none focus:border-burgundy"
-                />
-                <span className="absolute left-2 top-1/2 -translate-y-1/2 font-cairo text-burgundy/40 text-xs">
-                  ج.م
-                </span>
-              </div>
-              {editing[g.id] && Number(editing[g.id]) !== g.shippingCost && (
-                <button
-                  onClick={() => handleSave(g)}
-                  className="w-8 h-8 rounded-lg bg-green-100 text-green-700 border border-green-200 flex items-center justify-center hover:bg-green-200 transition-colors"
+        {governorates.map((g) => {
+          const isActive = g.active !== false;
+          return (
+            <div
+              key={g.id}
+              className={`bg-surface rounded-xl border p-4 flex items-center justify-between gap-3 transition-opacity ${
+                isActive ? 'border-edge' : 'border-edge opacity-70'
+              }`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
+                    isActive
+                      ? 'bg-rose-100 text-rose-700'
+                      : 'bg-gray-200 text-gray-500'
+                  }`}
                 >
-                  <Check size={16} />
-                </button>
-              )}
+                  <Truck size={18} />
+                </div>
+                <div className="min-w-0">
+                  <span className="font-cairo font-medium text-burgundy text-sm block truncate">
+                    {g.name}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={togglingId === g.id}
+                    onClick={() => handleToggleActive(g)}
+                    className={`mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-cairo font-bold transition-colors ${
+                      isActive
+                        ? 'bg-green-100 text-green-800 hover:bg-green-200'
+                        : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
+                    }`}
+                  >
+                    {isActive ? 'مفعل' : 'متوقف'}
+                  </button>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="relative">
+                  <input
+                    type="number"
+                    value={editing[g.id] ?? String(g.shippingCost)}
+                    onChange={(e) => handleCostChange(g.id, e.target.value)}
+                    className="w-20 px-3 py-2 rounded-lg border border-edge bg-cream font-cairo text-burgundy text-sm text-center outline-none focus:border-burgundy"
+                  />
+                  <span className="absolute left-2 top-1/2 -translate-y-1/2 font-cairo text-burgundy/40 text-xs">
+                    ج.م
+                  </span>
+                </div>
+                {editing[g.id] && Number(editing[g.id]) !== g.shippingCost && (
+                  <button
+                    type="button"
+                    onClick={() => handleSave(g)}
+                    className="w-8 h-8 rounded-lg bg-green-100 text-green-700 border border-green-200 flex items-center justify-center hover:bg-green-200 transition-colors"
+                  >
+                    <Check size={16} />
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
