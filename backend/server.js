@@ -84,6 +84,34 @@ async function calculatePromoDiscount(code, subtotal) {
   };
 }
 
+// بيانات مساعدة للتحقق من الطلبات
+const EGYPT_MOBILE_RE = /^01[0125]\d{8}$/;
+const MAX_ITEM_QUANTITY = 100;
+const ORDER_STATUSES = ['new', 'confirmed', 'with_rep', 'delivered', 'cancelled'];
+
+const roundMoney = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+// توحيد شكل رقم الموبايل المصري (يقبل +20 / 0020 / مسافات وشرطات)
+function normalizePhone(raw) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (digits.startsWith('0020')) return `0${digits.slice(4)}`;
+  if (digits.startsWith('20') && digits.length === 12) return `0${digits.slice(2)}`;
+  return digits;
+}
+
+// رقم طلب غير متكرر: عشوائي لكن بيتأكد إنه مش مستخدم قبل كده
+async function generateOrderNumber() {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const candidate = `MAI-${Math.floor(100000 + Math.random() * 900000)}`;
+    const { rows } = await pool.query(
+      'SELECT 1 FROM orders WHERE order_number = $1 LIMIT 1',
+      [candidate]
+    );
+    if (rows.length === 0) return candidate;
+  }
+  return `MAI-${Date.now().toString(36).toUpperCase()}`;
+}
+
 /* ---------------- 1. AUTH ---------------- */
 app.post('/api/auth/login', (req, res) => {
   const { username, password } = req.body;
@@ -224,7 +252,7 @@ app.patch('/api/shipping/governorates/:id', verifyAdmin, async (req, res) => {
 });
 
 /* ---------------- 4. ORDERS ---------------- */
-app.get('/api/orders', async (req, res) => {
+app.get('/api/orders', verifyAdmin, async (req, res) => {
   try {
     const { rows } = await pool.query('SELECT * FROM orders ORDER BY created_at DESC');
     res.json(rows.map(mapOrder));
@@ -235,8 +263,39 @@ app.get('/api/orders', async (req, res) => {
 
 app.post('/api/orders', async (req, res) => {
   try {
-    const { customerName, phone, governorate, address, items, subtotal, promoCode } = req.body;
+    const { customerName, phone, governorate, address, items, total, promoCode } = req.body || {};
 
+    // 1) التحقق من بيانات العميل
+    const cleanName = String(customerName || '').trim();
+    if (!cleanName) {
+      return res.status(400).json({ error: 'الاسم مطلوب' });
+    }
+
+    const cleanPhone = normalizePhone(phone);
+    if (!EGYPT_MOBILE_RE.test(cleanPhone)) {
+      return res
+        .status(400)
+        .json({ error: 'رقم الموبايل غير صحيح (لازم 11 رقم مصري يبدأ بـ 010 أو 011 أو 012 أو 015)' });
+    }
+
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ error: 'الطلب لازم يحتوي على منتج واحد على الأقل' });
+    }
+
+    const requestedItems = [];
+    for (const rawItem of items) {
+      const productId = String((rawItem && rawItem.productId) || '').trim();
+      const quantity = Number(rawItem && rawItem.quantity);
+      if (!productId) {
+        return res.status(400).json({ error: 'منتج غير معروف في الطلب' });
+      }
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_ITEM_QUANTITY) {
+        return res.status(400).json({ error: 'كمية المنتج غير صحيحة' });
+      }
+      requestedItems.push({ productId, quantity, rawItem });
+    }
+
+    // 2) الشحن من الداتابيز
     const govRes = await pool.query(
       'SELECT name, shipping_cost, COALESCE(active, TRUE) AS active FROM governorates WHERE name = $1 LIMIT 1',
       [governorate]
@@ -246,30 +305,84 @@ app.post('/api/orders', async (req, res) => {
     }
     const verifiedShippingCost = Number(govRes.rows[0].shipping_cost);
 
-    const validPromo = await calculatePromoDiscount(promoCode, subtotal);
+    // 3) أسعار المنتجات من الداتابيز (مش من المتصفح)
+    const productIds = [...new Set(requestedItems.map((item) => item.productId))];
+    const placeholders = productIds.map((_, idx) => `$${idx + 1}`).join(', ');
+    const productsRes = await pool.query(
+      `SELECT id, title, price FROM products WHERE id::text IN (${placeholders})`,
+      productIds
+    );
+    const productsById = new Map(productsRes.rows.map((r) => [String(r.id), r]));
+
+    const verifiedItems = [];
+    let verifiedSubtotal = 0;
+    for (const { productId, quantity, rawItem } of requestedItems) {
+      const product = productsById.get(productId);
+      if (!product) {
+        return res
+          .status(400)
+          .json({ error: 'أحد المنتجات في السلة لم يعد متاحاً، من فضلك حدّثي الصفحة وحاولي تاني' });
+      }
+      const price = Number(product.price);
+      verifiedSubtotal += price * quantity;
+      verifiedItems.push({
+        productId,
+        title: product.title,
+        price,
+        colorName: rawItem.colorName,
+        colorHex: rawItem.colorHex,
+        size: rawItem.size,
+        image: rawItem.image,
+        quantity,
+      });
+    }
+    verifiedSubtotal = roundMoney(verifiedSubtotal);
+
+    // 4) كود الخصم والإجمالي بيتحسبوا على السيرفر
+    const validPromo = await calculatePromoDiscount(promoCode, verifiedSubtotal);
     const appliedCode = validPromo ? validPromo.code : null;
     const discountAmount = validPromo ? validPromo.discountAmount : 0;
-    const finalTotal = Math.max(0, Number(subtotal) - discountAmount) + verifiedShippingCost;
-
-    const orderNumber = `MAI-${Math.floor(1000 + Math.random() * 9000)}`;
-    const { rows } = await pool.query(
-      `INSERT INTO orders (order_number, customer_name, phone, governorate, address, items, subtotal, shipping_cost, promo_code, discount_amount, total)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
-      [
-        orderNumber,
-        customerName,
-        phone,
-        governorate,
-        address,
-        JSON.stringify(items),
-        subtotal,
-        verifiedShippingCost,
-        appliedCode,
-        discountAmount,
-        finalTotal,
-      ]
+    const finalTotal = roundMoney(
+      Math.max(0, verifiedSubtotal - discountAmount) + verifiedShippingCost
     );
-    res.status(201).json(mapOrder(rows[0]));
+
+    // 5) لو المتصفح بعت إجمالي مختلف عن المحسوب، نرفض الطلب
+    const claimedTotal = Number(total);
+    if (Number.isFinite(claimedTotal) && Math.abs(claimedTotal - finalTotal) > 0.5) {
+      return res
+        .status(400)
+        .json({ error: 'إجمالي الطلب غير مطابق، من فضلك حدّثي الصفحة وحاولي تاني' });
+    }
+
+    // 6) الحفظ برقم طلب متأكد إنه مش مستخدم
+    let inserted = null;
+    for (let attempt = 0; attempt < 3 && !inserted; attempt += 1) {
+      const orderNumber = await generateOrderNumber();
+      try {
+        const { rows } = await pool.query(
+          `INSERT INTO orders (order_number, customer_name, phone, governorate, address, items, subtotal, shipping_cost, promo_code, discount_amount, total)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
+          [
+            orderNumber,
+            cleanName,
+            cleanPhone,
+            governorate,
+            address,
+            JSON.stringify(verifiedItems),
+            verifiedSubtotal,
+            verifiedShippingCost,
+            appliedCode,
+            discountAmount,
+            finalTotal,
+          ]
+        );
+        inserted = rows[0];
+      } catch (err) {
+        if (err.code !== '23505' || attempt === 2) throw err;
+      }
+    }
+
+    res.status(201).json(mapOrder(inserted));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -288,18 +401,31 @@ app.get('/api/orders/track', async (req, res) => {
   }
 });
 
-app.patch('/api/orders/:id/status', verifyAdmin, async (req, res) => {
+async function updateOrderStatus(req, res) {
   try {
-    const { status } = req.body;
+    const { status } = req.body || {};
+    if (!ORDER_STATUSES.includes(status)) {
+      return res.status(400).json({ error: 'حالة الطلب غير صحيحة' });
+    }
     const { rows } = await pool.query(
       'UPDATE orders SET status = $1 WHERE id = $2 RETURNING *',
       [status, req.params.id]
     );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'الطلب غير موجود' });
+    }
     res.json(mapOrder(rows[0]));
   } catch (err) {
+    // 22P02 = id غير صالح (مثلاً مش UUID)، يعني الطلب مش موجود
+    if (err.code === '22P02') {
+      return res.status(404).json({ error: 'الطلب غير موجود' });
+    }
     res.status(500).json({ error: err.message });
   }
-});
+}
+
+app.patch('/api/orders/:id/status', verifyAdmin, updateOrderStatus);
+app.put('/api/orders/:id/status', verifyAdmin, updateOrderStatus);
 
 /* ---------------- 5. PROMO CODES ---------------- */
 app.post('/api/promo-codes/validate', async (req, res) => {

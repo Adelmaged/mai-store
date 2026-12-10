@@ -207,6 +207,7 @@ function AdminPanel({ onLogout }: { onLogout: () => void }) {
   const [governorates, setGovernorates] = useState<Governorate[]>([]);
   const [promoCodes, setPromoCodes] = useState<PromoCode[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     Promise.all([
@@ -214,13 +215,26 @@ function AdminPanel({ onLogout }: { onLogout: () => void }) {
       api.getProducts(),
       api.getGovernorates(),
       api.getPromoCodes(),
-    ]).then(([o, p, g, pr]) => {
-      setOrders(o);
-      setProducts(p);
-      setGovernorates(g);
-      setPromoCodes(pr);
-      setLoading(false);
-    });
+    ])
+      .then(([o, p, g, pr]) => {
+        setOrders(o);
+        setProducts(p);
+        setGovernorates(g);
+        setPromoCodes(pr);
+        setLoading(false);
+      })
+      .catch((err: unknown) => {
+        setLoading(false);
+        const status = (err as { status?: number })?.status;
+        // التوكن انتهى أو مش صالح، نرجّعه لشاشة الدخول
+        if (status === 401) {
+          onLogout();
+          return;
+        }
+        setLoadError('تعذر تحميل البيانات من السيرفر، من فضلك حدّثي الصفحة وحاولي تاني');
+      });
+    // بنحمّل البيانات مرة واحدة عند فتح اللوحة
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const tabs: { key: Tab; label: string; icon: typeof Package }[] = [
@@ -272,6 +286,12 @@ function AdminPanel({ onLogout }: { onLogout: () => void }) {
       </header>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {loadError && (
+          <div className="mb-6 rounded-2xl border border-red-300 bg-red-50 px-4 py-3 font-cairo text-sm text-red-700">
+            {loadError}
+          </div>
+        )}
+
         {/* Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <StatCard
@@ -404,8 +424,20 @@ function OrdersTab({
     filter === 'all' ? orders : orders.filter((o) => o.status === filter);
 
   const handleStatusChange = async (id: string, status: OrderStatus) => {
+    const previous = orders;
     setOrders(orders.map((o) => (o.id === id ? { ...o, status } : o)));
-    await api.updateOrderStatus(id, status);
+    try {
+      await api.updateOrderStatus(id, status);
+    } catch (err: unknown) {
+      // لو السيرفر رفض التغيير نرجّع الحالة القديمة ونقول للسبب
+      setOrders(previous);
+      const status = (err as { status?: number })?.status;
+      if (status === 401) {
+        alert('انتهت جلسة الدخول، من فضلك حدّثي الصفحة وسجّلي الدخول تاني');
+        return;
+      }
+      alert(err instanceof Error ? err.message : 'تعذر تحديث حالة الطلب');
+    }
   };
 
   const whatsappLink = (order: Order) => {

@@ -40,6 +40,31 @@ async function apiGet<T>(path: string, fallback: T): Promise<T> {
   }
 }
 
+// نفس apiGet لكن بيرجّع الإيرور بدل ما يرجّع داتا تجريبية
+// (مستخدم في الطلبات اللي محتاجة توكن الأدمن)
+async function apiGetStrict<T>(path: string): Promise<T> {
+  if (!isFetchAvailable()) {
+    throw new Error('fetch غير متاح');
+  }
+  const token = localStorage.getItem(ADMIN_TOKEN_KEY);
+  const headers: Record<string, string> = {};
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const res = await fetch(`${BASE_URL}${path}`, { headers });
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    const err = new Error(
+      errData.error || `GET ${path} failed (${res.status})`,
+    ) as Error & { status: number };
+    err.status = res.status;
+    throw err;
+  }
+
+  return (await res.json()) as T;
+}
+
 async function apiPost<T>(path: string, body: unknown, fallback: T): Promise<T> {
   if (!isFetchAvailable()) {
     await delay(600);
@@ -87,7 +112,11 @@ async function apiPatch<T>(
 
   if (!res.ok) {
     const errData = await res.json().catch(() => ({}));
-    throw new Error(errData.error || `PATCH ${path} failed (${res.status})`);
+    const err = new Error(
+      errData.error || `PATCH ${path} failed (${res.status})`,
+    ) as Error & { status: number };
+    err.status = res.status;
+    throw err;
   }
 
   return (await res.json()) as T;
@@ -408,7 +437,7 @@ export const api = {
     } as Governorate),
 
   // Orders
-  getOrders: () => apiGet<Order[]>('/api/orders', MOCK_ORDERS),
+  getOrders: () => apiGetStrict<Order[]>('/api/orders'),
   createOrder: (
     order: Omit<Order, 'id' | 'orderNumber' | 'status' | 'createdAt'>,
   ) => {
