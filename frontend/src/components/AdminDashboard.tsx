@@ -419,6 +419,7 @@ function OrdersTab({
   setOrders: (o: Order[]) => void;
 }) {
   const [filter, setFilter] = useState<OrderStatus | 'all'>('all');
+  const [detailsOrder, setDetailsOrder] = useState<Order | null>(null);
 
   const filtered =
     filter === 'all' ? orders : orders.filter((o) => o.status === filter);
@@ -515,6 +516,7 @@ function OrdersTab({
                   <Th>الإجمالي</Th>
                   <Th>الحالة</Th>
                   <Th>واتساب</Th>
+                  <Th>تفاصيل</Th>
                 </tr>
               </thead>
               <tbody>
@@ -600,6 +602,15 @@ function OrdersTab({
                         تواصل
                       </a>
                     </td>
+                    <td className="px-4 py-3">
+                      <button
+                        onClick={() => setDetailsOrder(order)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cream text-burgundy border border-edge text-xs font-cairo font-medium hover:bg-rose-100 transition-colors"
+                      >
+                        <Package size={14} />
+                        تفاصيل
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -647,25 +658,236 @@ function OrdersTab({
                     {order.discountAmount ? ` (-${order.discountAmount} ج.م)` : ''}
                   </p>
                 )}
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-cairo font-bold text-burgundy text-sm">
                     {order.total} ج.م
                   </span>
-                  <a
-                    href={whatsappLink(order)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#25D366] text-white text-xs font-cairo font-medium"
-                  >
-                    <MessageCircle size={14} />
-                    تواصل واتساب
-                  </a>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={() => setDetailsOrder(order)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cream text-burgundy border border-edge text-xs font-cairo font-medium"
+                    >
+                      <Package size={14} />
+                      تفاصيل
+                    </button>
+                    <a
+                      href={whatsappLink(order)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#25D366] text-white text-xs font-cairo font-medium"
+                    >
+                      <MessageCircle size={14} />
+                      تواصل واتساب
+                    </a>
+                  </div>
                 </div>
               </div>
             ))}
           </div>
         </div>
       )}
+
+      {detailsOrder && (
+        <OrderDetailsModal
+          order={detailsOrder}
+          onClose={() => setDetailsOrder(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+export function OrderDetailsModal({
+  order,
+  onClose,
+}: {
+  order: Order;
+  onClose: () => void;
+}) {
+  return (
+    <>
+      <div
+        className="fixed inset-0 bg-burgundy/40 backdrop-blur-sm z-50 animate-fade-in"
+        onClick={onClose}
+      />
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+        <div className="bg-cream rounded-3xl shadow-lift w-full max-w-lg max-h-[90vh] overflow-y-auto pointer-events-auto animate-scale-in">
+          <div className="flex items-center justify-between gap-3 px-5 py-4 bg-burgundy text-cream rounded-t-3xl sticky top-0 z-10">
+            <div>
+              <h3 className="font-cairo font-bold text-lg">تفاصيل الطلب</h3>
+              <p
+                className="font-playfair font-bold text-gold text-sm tracking-wider mt-0.5"
+                dir="ltr"
+              >
+                {order.orderNumber}
+              </p>
+            </div>
+            <button
+              onClick={onClose}
+              className="hover:text-gold transition-colors shrink-0"
+              aria-label="إغلاق"
+            >
+              <X size={24} />
+            </button>
+          </div>
+
+          <div className="p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span
+                className={`px-3 py-1.5 rounded-lg text-xs font-cairo font-bold border ${ORDER_STATUS_COLORS[order.status]}`}
+              >
+                {ORDER_STATUS_LABELS[order.status]}
+              </span>
+              <span className="font-cairo text-burgundy/60 text-xs">
+                {new Date(order.createdAt).toLocaleString('ar-EG', {
+                  day: 'numeric',
+                  month: 'long',
+                  year: 'numeric',
+                  hour: 'numeric',
+                  minute: '2-digit',
+                })}
+              </span>
+            </div>
+
+            <section className="bg-surface rounded-2xl border border-edge p-4 space-y-2.5">
+              <h4 className="font-cairo font-bold text-burgundy text-sm">
+                بيانات العميلة
+              </h4>
+              <DetailRow label="الاسم">{order.customerName}</DetailRow>
+              <DetailRow label="الموبايل">
+                <span dir="ltr">{order.phone}</span>
+              </DetailRow>
+              <DetailRow label="المحافظة">{order.governorate}</DetailRow>
+              <div className="pt-1">
+                <p className="font-cairo text-burgundy/50 text-xs mb-1">
+                  العنوان
+                </p>
+                <p className="font-cairo text-burgundy text-sm leading-relaxed whitespace-pre-line break-words">
+                  {order.address}
+                </p>
+              </div>
+            </section>
+
+            <section>
+              <h4 className="font-cairo font-bold text-burgundy text-sm mb-2">
+                المنتجات ({order.items.length})
+              </h4>
+              <div className="space-y-2">
+                {order.items.map((item, idx) => (
+                  <div
+                    key={`${item.productId}-${idx}`}
+                    className="bg-surface rounded-2xl border border-edge p-3 flex gap-3"
+                  >
+                    {item.image ? (
+                      <img
+                        src={item.image}
+                        alt={item.title}
+                        className="w-14 h-14 rounded-xl object-cover border border-edge shrink-0"
+                      />
+                    ) : null}
+                    <div className="flex-1 min-w-0">
+                      <p className="font-cairo text-burgundy text-sm font-medium break-words">
+                        {item.title}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
+                        {item.colorName ? (
+                          <span className="inline-flex items-center gap-1 font-cairo text-burgundy/60 text-xs">
+                            {item.colorHex ? (
+                              <span
+                                className="w-3 h-3 rounded-full border border-edge"
+                                style={{ backgroundColor: item.colorHex }}
+                              />
+                            ) : null}
+                            {item.colorName}
+                          </span>
+                        ) : null}
+                        {item.size ? (
+                          <span className="font-cairo text-burgundy/60 text-xs">
+                            المقاس: {item.size}
+                          </span>
+                        ) : null}
+                        <span className="font-cairo text-burgundy/60 text-xs">
+                          الكمية: {item.quantity}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 mt-2">
+                        <span className="font-cairo text-burgundy/60 text-xs">
+                          {item.price} ج.م × {item.quantity}
+                        </span>
+                        <span className="font-cairo text-burgundy font-bold text-sm">
+                          {item.price * item.quantity} ج.م
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="bg-surface rounded-2xl border border-edge p-4 space-y-2">
+              <TotalRow label="المجموع الفرعي" value={`${order.subtotal} ج.م`} />
+              {order.promoCode ? (
+                <TotalRow
+                  label={`كود الخصم (${order.promoCode})`}
+                  value={`-${order.discountAmount || 0} ج.م`}
+                  accent
+                />
+              ) : null}
+              <TotalRow label="الشحن" value={`${order.shippingCost} ج.م`} />
+              <div className="border-t border-edge pt-2 flex items-center justify-between gap-2">
+                <span className="font-cairo font-bold text-burgundy text-sm">
+                  الإجمالي
+                </span>
+                <span className="font-cairo font-bold text-burgundy text-lg">
+                  {order.total} ج.م
+                </span>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function DetailRow({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <span className="font-cairo text-burgundy/50 text-xs shrink-0">
+        {label}
+      </span>
+      <span className="font-cairo text-burgundy text-sm text-left break-words">
+        {children}
+      </span>
+    </div>
+  );
+}
+
+function TotalRow({
+  label,
+  value,
+  accent,
+}: {
+  label: string;
+  value: string;
+  accent?: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="font-cairo text-burgundy/60 text-sm">{label}</span>
+      <span
+        className={`font-cairo text-sm ${
+          accent ? 'text-green-700 font-bold' : 'text-burgundy'
+        }`}
+      >
+        {value}
+      </span>
     </div>
   );
 }
