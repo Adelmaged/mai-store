@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import {
   Lock,
@@ -89,18 +89,32 @@ function AdminLogin({ onSuccess }: { onSuccess: () => void }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const passwordRef = useRef<HTMLInputElement>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
-    const res = await api.adminLogin(username, password);
-    setLoading(false);
-    if (res.token) {
-      localStorage.setItem(ADMIN_TOKEN_KEY, res.token);
-      onSuccess();
-    } else {
-      setError('بيانات الدخول غير صحيحة');
+    try {
+      const res = await api.adminLogin(username, password);
+      if (res.token) {
+        localStorage.setItem(ADMIN_TOKEN_KEY, res.token);
+        onSuccess();
+        return;
+      }
+      setError('اسم المستخدم أو كلمة المرور غير صحيحة');
+    } catch (err) {
+      // السيرفر بيرجّع رسالة عربية على بيانات الدخول الغلط (401)،
+      // وأي حاجة تانية معناها إن الطلب نفسه ما وصلش
+      const message = err instanceof Error ? err.message : '';
+      setError(
+        message.includes('بيانات الدخول')
+          ? 'اسم المستخدم أو كلمة المرور غير صحيحة'
+          : 'مش قادر أوصل للسيرفر، حاول تاني',
+      );
+    } finally {
+      setLoading(false);
+      passwordRef.current?.focus();
     }
   };
 
@@ -134,9 +148,13 @@ function AdminLogin({ onSuccess }: { onSuccess: () => void }) {
               />
               <input
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                onChange={(e) => {
+                  setUsername(e.target.value);
+                  if (error) setError('');
+                }}
                 className="w-full pr-10 pl-4 py-3 rounded-xl border border-edge bg-surface font-cairo text-burgundy text-sm outline-none focus:border-burgundy transition-colors"
                 placeholder="admin"
+                autoComplete="username"
               />
             </div>
           </div>
@@ -151,17 +169,25 @@ function AdminLogin({ onSuccess }: { onSuccess: () => void }) {
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-burgundy/40"
               />
               <input
+                ref={passwordRef}
                 type="password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (error) setError('');
+                }}
                 className="w-full pr-10 pl-4 py-3 rounded-xl border border-edge bg-surface font-cairo text-burgundy text-sm outline-none focus:border-burgundy transition-colors"
                 placeholder="••••••••"
+                autoComplete="current-password"
               />
             </div>
           </div>
 
           {error && (
-            <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-red-700 font-cairo text-sm text-center">
+            <div
+              role="alert"
+              className="bg-red-50 border border-red-200 rounded-xl p-3 text-red-700 font-cairo text-sm text-center"
+            >
               {error}
             </div>
           )}
@@ -177,10 +203,6 @@ function AdminLogin({ onSuccess }: { onSuccess: () => void }) {
               'دخول'
             )}
           </button>
-
-          <p className="text-center font-cairo text-burgundy/40 text-xs">
-            للتجربة: أي اسم مستخدم وكلمة مرور ستعمل (وضع المعاينة)
-          </p>
         </form>
 
         <div className="text-center mt-6">
