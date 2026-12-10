@@ -309,7 +309,7 @@ app.post('/api/orders', async (req, res) => {
     const productIds = [...new Set(requestedItems.map((item) => item.productId))];
     const placeholders = productIds.map((_, idx) => `$${idx + 1}`).join(', ');
     const productsRes = await pool.query(
-      `SELECT id, title, price FROM products WHERE id::text IN (${placeholders})`,
+      `SELECT id, title, price, sizes, colors FROM products WHERE id::text IN (${placeholders})`,
       productIds
     );
     const productsById = new Map(productsRes.rows.map((r) => [String(r.id), r]));
@@ -324,15 +324,40 @@ app.post('/api/orders', async (req, res) => {
           .json({ error: 'أحد المنتجات في السلة لم يعد متاحاً، من فضلك حدّثي الصفحة وحاولي تاني' });
       }
       const price = Number(product.price);
+
+      // اللون والمقاس لازم يكونوا من اللي المنتج عارضهم فعلاً
+      const productColors = Array.isArray(product.colors) ? product.colors : [];
+      const productSizes = Array.isArray(product.sizes) ? product.sizes : [];
+
+      const wantedColor = String(rawItem.colorName || '').trim();
+      const matchedColor = productColors.find(
+        (color) => String((color && color.name) || '').trim() === wantedColor
+      );
+      if (productColors.length > 0 && !matchedColor) {
+        return res
+          .status(400)
+          .json({ error: 'اللون المختار مش متاح للمنتج ده، من فضلك اختاري لون تاني' });
+      }
+
+      const wantedSize = String(rawItem.size || '').trim();
+      const sizeAvailable = productSizes.some(
+        (size) => String(size || '').trim() === wantedSize
+      );
+      if (productSizes.length > 0 && !sizeAvailable) {
+        return res
+          .status(400)
+          .json({ error: 'المقاس المختار مش متاح للمنتج ده، من فضلك اختاري مقاس تاني' });
+      }
+
       verifiedSubtotal += price * quantity;
       verifiedItems.push({
         productId,
         title: product.title,
         price,
-        colorName: rawItem.colorName,
-        colorHex: rawItem.colorHex,
+        colorName: matchedColor ? matchedColor.name : rawItem.colorName,
+        colorHex: matchedColor ? matchedColor.hex : rawItem.colorHex,
         size: rawItem.size,
-        image: rawItem.image,
+        image: (matchedColor && matchedColor.image) || rawItem.image,
         quantity,
       });
     }
