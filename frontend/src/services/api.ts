@@ -418,7 +418,6 @@ export const api = {
     } as Product),
   deleteProduct: (id: string) =>
     apiDelete<{ success: boolean }>(`/api/products/${id}`, { success: true }),
-
   // Governorates
   getGovernorates: async (activeOnly = false) => {
     const path = activeOnly
@@ -438,6 +437,11 @@ export const api = {
 
   // Orders
   getOrders: () => apiGetStrict<Order[]>('/api/orders'),
+  deleteOrder: (id: string) =>
+    apiDelete<{ deleted: boolean; id: string }>(`/api/orders/${id}`, {
+      deleted: true,
+      id,
+    }),
   createOrder: (
     order: Omit<Order, 'id' | 'orderNumber' | 'status' | 'createdAt'>,
   ) => {

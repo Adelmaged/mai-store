@@ -727,6 +727,9 @@ function OrdersTab({
         <OrderDetailsModal
           order={detailsOrder}
           onClose={() => setDetailsOrder(null)}
+          onDeleted={(id) =>
+            setOrders(orders.filter((order) => order.id !== id))
+          }
         />
       )}
     </div>
@@ -736,10 +739,31 @@ function OrdersTab({
 export function OrderDetailsModal({
   order,
   onClose,
+  onDeleted,
 }: {
   order: Order;
   onClose: () => void;
+  onDeleted?: (id: string) => void;
 }) {
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await api.deleteOrder(order.id);
+      onDeleted?.(order.id);
+      onClose();
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error ? err.message : 'تعذر حذف الطلب، حاولي تاني',
+      );
+      setDeleting(false);
+    }
+  };
+
   return (
     <>
       <div
@@ -879,6 +903,51 @@ export function OrderDetailsModal({
                 </span>
               </div>
             </section>
+
+            {deleteError ? (
+              <div
+                role="alert"
+                className="bg-red-50 border border-red-200 rounded-xl p-3 text-red-700 font-cairo text-sm text-center"
+              >
+                {deleteError}
+              </div>
+            ) : null}
+
+            {confirmingDelete ? (
+              <div className="bg-red-50 border border-red-200 rounded-2xl p-4 space-y-3">
+                <p className="font-cairo text-red-700 text-sm text-center leading-relaxed">
+                  متأكدة إنك عايزة تحذفي الطلب{' '}
+                  <span className="font-bold" dir="ltr">
+                    {order.orderNumber}
+                  </span>
+                  ؟ الحذف نهائي ومش هينفع نرجّعه.
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    onClick={handleDelete}
+                    disabled={deleting}
+                    className="flex-1 py-3 rounded-xl bg-red-600 text-white font-cairo font-bold text-sm hover:bg-red-700 transition-colors disabled:opacity-60"
+                  >
+                    {deleting ? 'بيتحذف...' : 'أيوه، احذفي'}
+                  </button>
+                  <button
+                    onClick={() => setConfirmingDelete(false)}
+                    disabled={deleting}
+                    className="flex-1 py-3 rounded-xl bg-surface border border-edge text-burgundy font-cairo font-bold text-sm hover:bg-cream transition-colors disabled:opacity-60"
+                  >
+                    إلغاء
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                onClick={() => setConfirmingDelete(true)}
+                className="w-full py-3 rounded-xl bg-red-50 border border-red-200 text-red-700 font-cairo font-bold text-sm inline-flex items-center justify-center gap-2 hover:bg-red-100 transition-colors"
+              >
+                <Trash2 size={16} />
+                حذف الطلب
+              </button>
+            )}
           </div>
         </div>
       </div>

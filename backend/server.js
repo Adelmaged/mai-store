@@ -452,6 +452,26 @@ async function updateOrderStatus(req, res) {
 app.patch('/api/orders/:id/status', verifyAdmin, updateOrderStatus);
 app.put('/api/orders/:id/status', verifyAdmin, updateOrderStatus);
 
+// حذف طلب واحد - للأدمن بس
+app.delete('/api/orders/:id', verifyAdmin, async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      'DELETE FROM orders WHERE id = $1 RETURNING id',
+      [req.params.id]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'الطلب غير موجود' });
+    }
+    res.json({ deleted: true, id: rows[0].id });
+  } catch (err) {
+    // 22P02 = id غير صالح (مثلاً مش UUID)، يعني الطلب مش موجود
+    if (err.code === '22P02') {
+      return res.status(404).json({ error: 'الطلب غير موجود' });
+    }
+    res.status(500).json({ error: err.message });
+  }
+});
+
 /* ---------------- 5. PROMO CODES ---------------- */
 app.post('/api/promo-codes/validate', async (req, res) => {
   try {
