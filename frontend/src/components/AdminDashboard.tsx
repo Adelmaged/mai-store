@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import {
   Lock,
+  Eye,
+  EyeOff,
   User,
   LogOut,
   Package,
@@ -89,6 +91,7 @@ function AdminLogin({ onSuccess }: { onSuccess: () => void }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const passwordRef = useRef<HTMLInputElement>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -170,16 +173,27 @@ function AdminLogin({ onSuccess }: { onSuccess: () => void }) {
               />
               <input
                 ref={passwordRef}
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
                   if (error) setError('');
                 }}
-                className="w-full pr-10 pl-4 py-3 rounded-xl border border-edge bg-surface font-cairo text-burgundy text-sm outline-none focus:border-burgundy transition-colors"
+                className="w-full pr-10 pl-12 py-3 rounded-xl border border-edge bg-surface font-cairo text-burgundy text-sm outline-none focus:border-burgundy transition-colors"
                 placeholder="••••••••"
                 autoComplete="current-password"
+                dir="ltr"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                aria-pressed={showPassword}
+                title={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                className="absolute left-2 top-1/2 -translate-y-1/2 p-2 rounded-lg text-burgundy/40 hover:text-burgundy transition-colors"
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
             </div>
           </div>
 
